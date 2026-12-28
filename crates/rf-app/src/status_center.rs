@@ -1854,11 +1854,25 @@ pub fn delete_ex(cx: &mut App, paths: Vec<std::path::PathBuf>, permanent: bool, 
     // every window
     cx.defer(move |cx| {
         crate::workspace::release_paths(&paths, cx);
-        delete_now(cx, paths, permanent, record);
+        delete_now_then(cx, paths, permanent, record, None);
     });
 }
 
-fn delete_now(cx: &mut App, paths: Vec<std::path::PathBuf>, permanent: bool, record: bool) {
+/// Same as [`delete`], calling `after` on the main thread when the operation finishes (e.g. Disk Usage rescan).
+pub fn delete_then(cx: &mut App, paths: Vec<std::path::PathBuf>, permanent: bool, after: impl FnOnce(&mut App) + 'static) {
+    cx.defer(move |cx| {
+        crate::workspace::release_paths(&paths, cx);
+        delete_now_then(cx, paths, permanent, true, Some(Box::new(after)));
+    });
+}
+
+fn delete_now_then(
+    cx: &mut App,
+    paths: Vec<std::path::PathBuf>,
+    permanent: bool,
+    record: bool,
+    after: Option<Box<dyn FnOnce(&mut App) + 'static>>,
+) {
     // a pinned folder that is deleted leaves the sidebar (its question was answered before this)
     for p in &paths {
         crate::places::pins_follow(cx, p, None);
@@ -1883,6 +1897,9 @@ fn delete_now(cx: &mut App, paths: Vec<std::path::PathBuf>, permanent: bool, rec
         crate::tags::forget_deleted(cx, deleted);
         if !permanent {
             crate::workspace::reload_bins(cx);
+        }
+        if let Some(after) = after {
+            after(cx);
         }
     });
     let id = start_with_id(cx, title, move |t| {

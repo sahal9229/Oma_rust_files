@@ -106,6 +106,8 @@ pub struct DiskUsageView {
     started: std::time::Instant,
     /// The folders the mouse's Back button came up from, the last one first: its Forward button goes down them again (issue 1495).
     ahead: Vec<u32>,
+    /// Folder path to re-enter once a rescan (e.g. after deleting/moving an item) finishes.
+    restore_path: Option<PathBuf>,
     #[cfg(target_os = "linux")]
     analysis: Option<((u32, Metric), LinuxAnalysis)>,
     #[cfg(target_os = "linux")]
@@ -139,6 +141,7 @@ impl DiskUsageView {
             cells: None,
             started: std::time::Instant::now(),
             ahead: Vec::new(),
+            restore_path: None,
             #[cfg(target_os = "linux")]
             analysis: None,
             #[cfg(target_os = "linux")]
@@ -171,7 +174,23 @@ impl DiskUsageView {
                     if let Some(t) = scan.take() {
                         v.tree = Some(Arc::new(t));
                         v.scan = None;
-                        v.cur = 0;
+                        let mut target_id = 0u32;
+                        if let (Some(want), Some(tree)) = (v.restore_path.take(), v.tree.as_ref()) {
+                            let mut probe = want.as_path();
+                            loop {
+                                if let Some(id) = tree.find(probe) {
+                                    target_id = id;
+                                    break;
+                                }
+                                match probe.parent() {
+                                    Some(par) if par.starts_with(&v.root) => probe = par,
+                                    _ => break,
+                                }
+                            }
+                        }
+                        v.cur = target_id;
+                        v.selected = None;
+                        v.hover = None;
                         v.refresh_kids();
                         cx.notify();
                         return true;
@@ -342,29 +361,159 @@ impl DiskUsageView {
         }
     }
 
+    fn rescan(&mut self, cx: &mut Context<Self>) {
+        self.restore_path = self.tree.as_ref().map(|t| t.path(self.cur));
+        self.scan = Some(DiskScan::start_with(self.root.clone(), crate::admin_helper::fast_tree));
+        self.progress = (0, 0);
+        self.tree = None;
+        self.cells = None;
+        self.kids.clear();
+        self.selected = None;
+        self.hover = None;
+        self.started = std::time::Instant::now();
+        #[cfg(target_os = "linux")]
+        {
+            self.analysis = None;
+        }
+        self.poll(cx);
+        cx.notify();
+    }
+
     fn context_menu(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
         let Some(t) = &self.tree else { return };
+        let path = t.path(id);
         let is_dir = t.is_dir(id);
         self.selected = Some(id);
         cx.notify();
+        self.context_menu_for(Some(id), path, is_dir, window, cx);
+    }
+
+    #[cfg(target_os = "linux")]
+    fn context_menu_path(&mut self, path: PathBuf, is_dir: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.context_menu_for(None, path, is_dir, window, cx);
+    }
+
+    fn context_menu_for(&mut self, node_id: Option<u32>, path: PathBuf, is_dir: bool, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::platform::fileops::Transfer;
         let me = cx.entity().downgrade();
         let mut items = Vec::new();
         {
             let me = me.clone();
+            let p = path.clone();
             let label = if is_dir { t!("Bu klasöre git") } else { t!("Aç") };
             items.push(Item::action(label, MenuIcon::Lucide(if is_dir { L::FolderOpen } else { L::SquareArrowOutUpRight }), move |_, cx| {
-                let _ = me.update(cx, |v, cx| v.activate(id, 2, cx));
+                if let Some(id) = node_id {
+                    let _ = me.update(cx, |v, cx| v.activate(id, 2, cx));
+                } else if is_dir {
+                    let _ = me.update(cx, |_, cx| cx.emit(DiskEvent::OpenInNewTab(p.clone())));
+                } else {
+                    crate::folder_view::open_in_background(p.clone(), cx);
+                }
             }));
         }
         if is_dir {
+            let p = path.clone();
             let me = me.clone();
             items.push(Item::action(t!("Yeni sekmede aç"), MenuIcon::Lucide(L::SquarePlus), move |_, cx| {
-                let _ = me.update(cx, |v, cx| v.open_in_new_tab(id, cx));
+                if let Some(id) = node_id {
+                    let _ = me.update(cx, |v, cx| v.open_in_new_tab(id, cx));
+                } else {
+                    let _ = me.update(cx, |_, cx| cx.emit(DiskEvent::OpenInNewTab(p.clone())));
+                }
             }));
         }
-        items.push(Item::action(t!("Klasörde göster"), MenuIcon::Lucide(L::FolderSearch), move |_, cx| {
-            let _ = me.update(cx, |v, cx| v.show_in_folder(id, cx));
-        }));
+        {
+            let p = path.clone();
+            let me = me.clone();
+            items.push(Item::action(t!("Klasörde göster"), MenuIcon::Lucide(L::FolderSearch), move |_, cx| {
+                if let Some(id) = node_id {
+                    let _ = me.update(cx, |v, cx| v.show_in_folder(id, cx));
+                } else {
+                    let _ = me.update(cx, |_, cx| cx.emit(DiskEvent::ShowInFolder(p.clone())));
+                }
+            }));
+        }
+
+        // ---- Direct Cut / Copy / Copy path / Copy to / Move to / Delete actions
+        items.push(Item::Separator);
+        {
+            let p = path.clone();
+            items.push(Item::action("Cut", MenuIcon::Lucide(L::Scissors), move |_, cx| {
+                let paths = vec![p.clone()];
+                crate::cut_marks::cutting(Some(&paths));
+                cx.refresh_windows();
+                crate::platform::sta::run(move |owner| match crate::platform::clipboard::set_files(owner, &paths, Transfer::Move) {
+                    Ok(_) => crate::cut_marks::written(&paths),
+                    Err(e) => {
+                        crate::cut_marks::cutting(None);
+                        log::warn!("disk usage cut: {e:#}");
+                    }
+                });
+            }));
+        }
+        {
+            let p = path.clone();
+            items.push(Item::action("Copy", MenuIcon::Lucide(L::Copy), move |_, _| {
+                let paths = vec![p.clone()];
+                crate::cut_marks::cutting(None);
+                crate::platform::sta::run(move |owner| {
+                    if let Err(e) = crate::platform::clipboard::set_files(owner, &paths, Transfer::Copy) {
+                        log::warn!("disk usage copy: {e:#}");
+                    }
+                });
+            }));
+        }
+        {
+            let p = path.to_string_lossy().into_owned();
+            items.push(Item::action("Copy path", MenuIcon::Lucide(L::Link), move |_, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(p.clone()));
+            }));
+        }
+
+        let targets = transfer_destinations(&path, is_dir, cx);
+        items.push(Item::sub("Copy to…", MenuIcon::Lucide(L::CopyPlus), build_transfer_submenu(me.clone(), path.clone(), is_dir, Transfer::Copy, &targets)));
+        items.push(Item::sub("Move to…", MenuIcon::Lucide(L::FolderInput), build_transfer_submenu(me.clone(), path.clone(), is_dir, Transfer::Move, &targets)));
+
+        items.push(Item::Separator);
+        {
+            let p = path.clone();
+            let me = me.clone();
+            let trash_label = if cfg!(target_os = "linux") { "Move to Trash" } else { "Move to Recycle Bin" };
+            items.push(Item::action(trash_label, MenuIcon::Lucide(L::Trash), move |_, cx| {
+                let me = me.clone();
+                crate::status_center::delete_then(cx, vec![p.clone()], false, move |cx| {
+                    let _ = me.update(cx, |v, cx| v.rescan(cx));
+                });
+            }));
+        }
+        {
+            let p = path.clone();
+            let me = me.clone();
+            let name = rf_core::history::display_name(&p);
+            items.push(Item::action("Delete permanently…", MenuIcon::Tinted(L::Trash, hsla(0.0, 0.78, 0.60, 1.0)), move |window, cx| {
+                use crate::prompt::{Button, Kind};
+                let target = p.clone();
+                let me = me.clone();
+                let msg = format!("{}\n\nThis cannot be undone.", target.display());
+                let go = Button::new("Delete permanently", Kind::Primary, move |_, _, cx| {
+                    let me = me.clone();
+                    crate::status_center::delete_then(cx, vec![target.clone()], true, move |cx| {
+                        let _ = me.update(cx, |v, cx| v.rescan(cx));
+                    });
+                    Ok(())
+                });
+                let cancel = Button::new(t!("İptal"), Kind::Normal, |_, _, _| Ok(()));
+                crate::prompt::show(
+                    format!("Delete \"{name}\" permanently?"),
+                    Some(msg),
+                    None,
+                    vec![go, cancel],
+                    window,
+                    cx,
+                );
+            }));
+        }
+
         fluent_menu::show(Menu { quick: Vec::new(), items }, window.mouse_position(), window, cx);
     }
 
@@ -523,6 +672,18 @@ impl Render for DiskUsageView {
             format::size(t.weight(cur, metric)),
             format!("{} {}", count(t.files(cur) as u64), t!("dosya"))
         );
+        let rescan_btn = div()
+            .id("du-rescan")
+            .size(px(28.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(theme::RADIUS_SM)
+            .cursor_pointer()
+            .hover(|s| s.bg(p.hover))
+            .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new("Rescan").build(w, cx))
+            .on_click(cx.listener(|v, _, _, cx| v.rescan(cx)))
+            .child(Icon::new(L::RotateCw).size(px(15.)).text_color(p.text_secondary));
         let header = h_flex()
             .px_3()
             .py_2()
@@ -532,6 +693,7 @@ impl Render for DiskUsageView {
             .border_color(p.divider)
             .child(tabs)
             .child(up_btn)
+            .child(rescan_btn)
             .child(div().flex_1().min_w_0().child(path_row))
             .child(div().text_xs().text_color(p.text_secondary).whitespace_nowrap().child(summary))
             .when(tab == Tab::Usage, |d| d.child(
@@ -1016,6 +1178,7 @@ impl DiskUsageView {
                             format!("{} · {} files", parts.join(" · "), count(app.files))
                         };
                         let primary_path = app.primary_path.clone();
+                        let menu_path = app.primary_path.clone();
                         list = list.child(
                             h_flex()
                                 .id(("du-app-row", i))
@@ -1030,6 +1193,9 @@ impl DiskUsageView {
                                     if ev.click_count() >= 2 {
                                         cx.emit(DiskEvent::OpenInNewTab(primary_path.clone()));
                                     }
+                                }))
+                                .on_mouse_down(MouseButton::Right, cx.listener(move |v, _, window, cx| {
+                                    v.context_menu_path(menu_path.clone(), true, window, cx);
                                 }))
                                 .child(Icon::new(L::AppWindow).size(px(18.)).flex_shrink_0().text_color(usage_cat_color(UsageCategory::Apps, p.dark)))
                                 .child(
@@ -1219,6 +1385,101 @@ fn render_category_strip(stats: &[CategoryStat], total: u64, p: &Palette, cx: &m
         .child(bar)
         .child(legend)
         .into_any_element()
+}
+
+/// Destination folders for Copy to… / Move to… in Disk Usage (user pins + standard folders).
+fn transfer_destinations(source: &std::path::Path, is_dir: bool, cx: &App) -> Vec<(String, PathBuf)> {
+    let mut raw = Vec::new();
+    if let Some(pins) = cx.global::<crate::settings::Settings>().pinned.as_ref() {
+        raw.extend(pins.iter().cloned());
+    }
+    for d in [dirs::home_dir(), dirs::download_dir(), dirs::document_dir(), dirs::picture_dir(), dirs::video_dir(), dirs::audio_dir()] {
+        if let Some(p) = d {
+            raw.push(p);
+        }
+    }
+    let parent = source.parent();
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for dest in raw {
+        if !dest.is_dir() || parent == Some(dest.as_path()) || (is_dir && dest.starts_with(source)) {
+            continue;
+        }
+        if seen.insert(dest.clone()) {
+            let label = rf_core::history::display_name(&dest);
+            let label = if label.is_empty() { dest.to_string_lossy().into_owned() } else { label };
+            out.push((label, dest));
+        }
+    }
+    out.truncate(12);
+    out
+}
+
+fn build_transfer_submenu(
+    me: WeakEntity<DiskUsageView>,
+    source: PathBuf,
+    is_dir: bool,
+    kind: crate::platform::fileops::Transfer,
+    targets: &[(String, PathBuf)],
+) -> Vec<Item> {
+    use crate::platform::fileops::Transfer;
+    let verb = if kind == Transfer::Move { "Move" } else { "Copy" };
+    let default_dest = source.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut rows = Vec::new();
+    {
+        let src = source.clone();
+        let me = me.clone();
+        rows.push(Item::action("Choose folder…", MenuIcon::Lucide(L::FolderOpen), move |window, cx| {
+            use crate::prompt::{Button, Kind};
+            let src_go = src.clone();
+            let me_go = me.clone();
+            let title = format!("{verb} \"{}\" to…", rf_core::history::display_name(&src));
+            let go = Button::new(verb, Kind::Primary, move |text, _, cx| {
+                let raw = text.unwrap_or_default().trim().to_string();
+                let dest = PathBuf::from(&raw);
+                if raw.is_empty() || !dest.is_dir() {
+                    return Err("Enter an existing destination folder path".into());
+                }
+                if is_dir && dest.starts_with(&src_go) {
+                    return Err("Cannot copy or move a folder into itself".into());
+                }
+                let me_done = me_go.clone();
+                crate::status_center::transfer_then(cx, kind, vec![src_go.clone()], dest, move |_, cx| {
+                    if kind == Transfer::Move {
+                        let _ = me_done.update(cx, |v, cx| v.rescan(cx));
+                    }
+                });
+                Ok(())
+            });
+            let cancel = Button::new(t!("İptal"), Kind::Normal, |_, _, _| Ok(()));
+            crate::prompt::show(
+                title,
+                Some("Enter destination folder path.".into()),
+                Some((default_dest.clone(), "/path/to/folder".into())),
+                vec![go, cancel],
+                window,
+                cx,
+            );
+        }));
+    }
+    if !targets.is_empty() {
+        rows.push(Item::Separator);
+        let folder_icon = MenuIcon::Tinted(L::Folder, theme::kind_color(icons::Category::Folder, true));
+        for (label, dest) in targets {
+            let src = source.clone();
+            let dest = dest.clone();
+            let me = me.clone();
+            rows.push(Item::action(label.clone(), folder_icon.clone(), move |_, cx| {
+                let me = me.clone();
+                crate::status_center::transfer_then(cx, kind, vec![src.clone()], dest.clone(), move |_, cx| {
+                    if kind == Transfer::Move {
+                        let _ = me.update(cx, |v, cx| v.rescan(cx));
+                    }
+                });
+            }));
+        }
+    }
+    rows
 }
 
 /// Which of a folder label's size and share fit in `room` px after its name (widths in px, `gap` before each): the size when the
