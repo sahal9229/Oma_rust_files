@@ -1106,7 +1106,7 @@ pub fn main() {
             if !background_start && !no_window {
                 crate::i18n::set(settings::Settings::load().language);
                 crate::platform::single_instance::notice(
-                    "rustyfiles",
+                    "Rust Files",
                     t!("rustyfiles zaten yönetici olarak çalışıyor ve normal açılan bir rustyfiles ona ulaşamıyor. O pencereyi kullanın ya da onu kapatıp rustyfiles'ı yeniden açın."),
                 );
             }

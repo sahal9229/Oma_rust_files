@@ -21,10 +21,15 @@ pub const APP_ID: &str = "velopack.rustyfiles";
 /// copy's pinned button nor start the installed copy from it (discussion 1208). Notifications keep [`APP_ID`], which is the one
 /// a shortcut is registered for.
 pub fn window_app_id() -> &'static str {
+    #[cfg(not(windows))]
+    {
+        return "rust-files";
+    }
     #[cfg(windows)]
     if crate::platform::portable::data_dir().is_some() {
         return "velopack.rustyfiles.portable";
     }
+    #[cfg(windows)]
     APP_ID
 }
 

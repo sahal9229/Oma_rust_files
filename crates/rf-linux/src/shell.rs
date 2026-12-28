@@ -906,7 +906,7 @@ pub fn launch_desktop_app(app: &DesktopApp, paths: &[PathBuf]) -> anyhow::Result
 pub fn send_notification(title: &str, body: &str) -> anyhow::Result<()> {
     if find_in_path("notify-send").is_some()
         && Command::new("notify-send")
-            .args(["-a", "rustyfiles", title, body])
+            .args(["-a", "Rust Files", title, body])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -926,7 +926,7 @@ pub fn send_notification(title: &str, body: &str) -> anyhow::Result<()> {
                 "/org/freedesktop/Notifications",
                 "--method",
                 "org.freedesktop.Notifications.Notify",
-                "rustyfiles",
+                "Rust Files",
                 "0",
                 "",
                 title,

@@ -1,8 +1,8 @@
 <p align="center">
-  <img alt="rustyfiles logo" src="crates/rf-app/assets/rustyfiles.svg" width="84">
+  <img alt="Rust Files logo" src="crates/rf-app/assets/rustyfiles.svg" width="84">
 </p>
 
-<h1 align="center">rustyfiles</h1>
+<h1 align="center">Rust Files</h1>
 
 <p align="center">
   <b>A file manager that never waits on the disk.</b><br>
@@ -114,11 +114,11 @@ cd packaging/arch
 makepkg -si
 ```
 
-This builds `rustyfiles` and `directlook` with `options+=(!lto)` (avoiding GCC LTO link failures with `ring`/`zstd-sys`) and installs:
-- `/usr/bin/rustyfiles` and `/usr/bin/directlook`
-- `/usr/share/applications/rustyfiles.desktop`
+This builds `rust-files` and `directlook` with `options+=(!lto)` (avoiding GCC LTO link failures with `ring`/`zstd-sys`) and installs:
+- `/usr/bin/rust-files` and `/usr/bin/directlook`
+- `/usr/share/applications/rust-files.desktop`
 - Icons under `/usr/share/icons/hicolor/`
-- MIT license under `/usr/share/licenses/rustyfiles/LICENSE`
+- MIT license under `/usr/share/licenses/rust-files/LICENSE`
 
 See [packaging/arch/README.md](packaging/arch/README.md) for full details.
 
@@ -145,13 +145,13 @@ Keep `directlook` floating and centered on Hyprland:
 ```ini
 windowrulev2 = float, class:^(directlook)$
 windowrulev2 = center, class:^(directlook)$
-windowrulev2 = stayfocused, class:^(rustyfiles)$, initialTitle:^$
+windowrulev2 = stayfocused, class:^(rust-files)$, initialTitle:^$
 ```
 
-Make `rustyfiles` the default handler for folders:
+Make `rust-files` the default handler for folders:
 
 ```bash
-xdg-mime default rustyfiles.desktop inode/directory
+xdg-mime default rust-files.desktop inode/directory
 ```
 
 </details>
@@ -166,10 +166,10 @@ Requires Rust (stable), `pkgconf`, `clang`, Wayland/XKB/Vulkan dev libraries, an
 cargo test -p rf-convert -p rf-linux -p rf-app --lib
 
 # Build release binaries
-cargo build --release -p rf-app --bin rustyfiles --bin directlook
+cargo build --release -p rf-app --bin rust-files --bin directlook
 
 # Run directly
-./target/release/rustyfiles
+./target/release/rust-files
 ```
 
 </details>
@@ -207,7 +207,7 @@ Every shortcut can be changed in Settings › Actions.
 
 | Path | What it holds |
 |---|---|
-| `crates/rf-app` | Main GUI (`rustyfiles`), previewer (`directlook`), Wayland overlays, conversion & disk usage views |
+| `crates/rf-app` | Main GUI (`rust-files`), previewer (`directlook`), Wayland overlays, conversion & disk usage views |
 | `crates/rf-linux` | Native Linux backend: filesystem, Trash, `inotify` watcher, search index, `diskusage`, shell/MIME |
 | `crates/rf-core` | Shared model: locations, history, entries, formats, organize rules |
 | `crates/rf-platform` | Cross-platform trait definitions |

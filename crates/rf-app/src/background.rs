@@ -28,7 +28,7 @@ pub fn quitting() -> bool {
 
 fn labels() -> crate::platform::tray::Labels {
     crate::platform::tray::Labels {
-        tooltip: "rustyfiles".into(),
+        tooltip: "Rust Files".into(),
         open: t!("rustyfiles'ı aç").into(),
         new_window: t!("Yeni pencere").into(),
         settings: t!("Ayarlar").into(),

@@ -745,7 +745,7 @@ fn normalize_app_key(raw: &str) -> String {
         "steam" => "Steam".into(),
         "telegramdesktop" | "telegram" => "Telegram".into(),
         "antigravity" => "Antigravity".into(),
-        "rustyfiles" => "RustyFiles".into(),
+        "rustyfiles" | "rust-files" => "Rust Files".into(),
         "omarchy" => "Omarchy".into(),
         "trash" => "Trash".into(),
         _ => raw.to_string(),

@@ -423,7 +423,6 @@ fn count(n: u64) -> String {
 impl Render for DiskUsageView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::for_window(window);
-        let Some(t) = self.tree.as_ref() else {
         let Some(t) = self.tree.clone() else {
             return self.render_scanning(&p).into_any_element();
         };
@@ -505,14 +504,11 @@ impl Render for DiskUsageView {
                 .on_click(cx.listener(move |v, _, _, cx| v.set_tab(which, cx)))
                 .child(label)
         };
-        let tabs = h_flex()
         let mut tabs = h_flex()
             .gap_0p5()
             .p_0p5()
             .rounded(theme::RADIUS_SM)
             .bg(p.pressed)
-            .child(tab_seg("t-usage", t!("Usage"), Tab::Usage))
-            .child(tab_seg("t-dupes", t!("Duplicates"), Tab::Duplicates));
             .child(tab_seg("t-usage", t!("Usage"), Tab::Usage));
         #[cfg(target_os = "linux")]
         {
@@ -586,7 +582,6 @@ impl Render for DiskUsageView {
         for (i, &id) in self.kids.iter().take(LIST_MAX).enumerate() {
             let w = t.weight(id, metric);
             let frac = w as f32 / total as f32;
-            let cat = category_of(t, id);
             let cat = category_of(&t, id);
             let is_dir = t.is_dir(id);
             let sel = self.selected == Some(id);
@@ -647,7 +642,6 @@ impl Render for DiskUsageView {
         let folder_bg = if dark { hsla(0., 0., 1., 0.07) } else { hsla(0., 0., 0., 0.06) };
         let folder_head = if dark { hsla(0., 0., 1., 0.12) } else { hsla(0., 0., 0., 0.10) };
         let cells: Vec<(u32, Rect, bool, bool)> = self.layout(aw, ah).iter().map(|c| (c.id, c.rect, c.head, c.nested)).collect();
-        let t = self.tree.as_ref().expect("tree");
         let mut map = div().relative().size_full().overflow_hidden();
         // a folder's label is measured as it is drawn, to tell how much of "name  size  share" fits (issue 1217)
         let xs = px(f32::from(window.rem_size()) * 0.75);
@@ -655,7 +649,6 @@ impl Render for DiskUsageView {
         let measure = |s: &str| f32::from(window.text_system().layout_line(s, xs, &[style.to_run(s.len())], None).width);
         for (i, &(id, r, head, nested)) in cells.iter().enumerate() {
             let is_dir = t.is_dir(id);
-            let cat = category_of(t, id);
             let cat = category_of(&t, id);
             let lit = hover == Some(id) || selected == Some(id);
             let base = if is_dir {

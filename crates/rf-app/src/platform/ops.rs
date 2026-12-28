@@ -524,7 +524,7 @@ pub mod bench {
     impl AppKind {
         pub fn name(self) -> &'static str {
             match self {
-                AppKind::Rustyfiles => "rustyfiles",
+                AppKind::Rustyfiles => "Rust Files",
                 AppKind::Explorer => "File Explorer",
                 AppKind::Files => "Files",
                 AppKind::FilePilot => "File Pilot",
@@ -634,7 +634,7 @@ pub mod bench {
             shared: false,
             timed_out: false,
             changes: vec![count as f64],
-            process: "rustyfiles".into(),
+            process: "rust-files".into(),
         })
     }
 

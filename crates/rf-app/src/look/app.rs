@@ -58,7 +58,7 @@ fn open_settings() {
         #[cfg(windows)]
         const APP_BIN: &str = "rustyfiles.exe";
         #[cfg(not(windows))]
-        const APP_BIN: &str = "rustyfiles";
+        const APP_BIN: &str = "rust-files";
         if let Ok(me) = std::env::current_exe() {
             let _ = std::process::Command::new(me.with_file_name(APP_BIN)).arg("--settings=directlook").spawn();
         }

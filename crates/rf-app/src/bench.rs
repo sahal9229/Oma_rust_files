@@ -172,7 +172,7 @@ pub fn rustyfiles_app() -> App {
     #[cfg(windows)]
     const BIN: &str = "rustyfiles.exe";
     #[cfg(not(windows))]
-    const BIN: &str = "rustyfiles";
+    const BIN: &str = "rust-files";
     let exe = std::env::current_exe().map(|p| p.with_file_name(BIN)).unwrap_or_default();
     let cfg = bench_dir().join("rustyfiles-settings");
     App {

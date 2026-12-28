@@ -208,7 +208,7 @@ pub mod default_fm {
     use std::path::PathBuf;
 
     pub const CLASSES: &str = "";
-    pub const APP_NAME: &str = "rustyfiles";
+    pub const APP_NAME: &str = "Rust Files";
 
     #[derive(Debug, Clone)]
     pub struct OtherHandler {

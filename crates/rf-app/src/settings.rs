@@ -2910,6 +2910,11 @@ pub fn local_data_dir() -> Option<std::path::PathBuf> {
     if let Some(d) = crate::platform::portable::data_dir() {
         return Some(d);
     }
+    #[cfg(target_os = "linux")]
+    {
+        return dirs::data_local_dir().map(|d| d.join("rust-files"));
+    }
+    #[cfg(not(target_os = "linux"))]
     dirs::data_local_dir().map(|d| d.join("rustyfiles"))
 }
 
@@ -2922,6 +2927,11 @@ pub fn app_dir() -> Option<std::path::PathBuf> {
     if let Some(d) = crate::platform::portable::data_dir() {
         return Some(d);
     }
+    #[cfg(target_os = "linux")]
+    {
+        return dirs::config_dir().map(|d| d.join("rust-files"));
+    }
+    #[cfg(not(target_os = "linux"))]
     dirs::config_dir().map(|d| d.join("rustyfiles"))
 }
 

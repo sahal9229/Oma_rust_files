@@ -1,16 +1,16 @@
 [Desktop Entry]
-Name=RustyFiles
+Name=Rust Files
 Comment=Fast Rust/Wayland file manager with DirectLook preview and Quick Search
-Exec=rustyfiles %U
-Icon=rustyfiles
+Exec=rust-files %U
+Icon=rust-files
 Type=Application
 Categories=System;FileTools;FileManager;
 MimeType=inode/directory;
-StartupWMClass=rustyfiles
+StartupWMClass=rust-files
 Terminal=false
 StartupNotify=true
 Actions=NewWindow;
 
 [Desktop Action NewWindow]
 Name=New Window
-Exec=rustyfiles --new-window
+Exec=rust-files --new-window

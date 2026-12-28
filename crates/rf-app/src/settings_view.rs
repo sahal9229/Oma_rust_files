@@ -5888,15 +5888,45 @@ fn download_update_now(cx: &mut App) {
     .detach();
 }
 
+#[cfg(not(target_os = "linux"))]
 const REPO_URL: &str = "https://github.com/gelenmedya/rustyfiles";
+#[cfg(target_os = "linux")]
+const REPO_URL: &str = "https://github.com/sahal9229/Oma_rust_files";
 const SITE_URL: &str = "https://rustyfiles.com";
 const DISCORD_URL: &str = "https://discord.gg/K2banZ36zJ";
+#[cfg(not(target_os = "linux"))]
 const ISSUES_URL: &str = "https://github.com/gelenmedya/rustyfiles/issues/new";
+#[cfg(target_os = "linux")]
+const ISSUES_URL: &str = "https://github.com/sahal9229/Oma_rust_files/issues/new";
+#[cfg(not(target_os = "linux"))]
 const RELEASES_URL: &str = "https://github.com/gelenmedya/rustyfiles/releases";
+#[cfg(target_os = "linux")]
+const RELEASES_URL: &str = "https://github.com/sahal9229/Oma_rust_files/releases";
 
 /// The About page's top: the logo beside the name (the brand wordmark, as on rustyfiles.com and the speed test card), drawn once per
 /// theme at twice its size so it stays sharp up to 200 % scaling.
 fn about_wordmark(p: &Palette) -> AnyElement {
+    #[cfg(target_os = "linux")]
+    {
+        return h_flex()
+            .px_1()
+            .pt_2()
+            .pb_3()
+            .gap_3()
+            .items_center()
+            .child(Icon::new(L::FolderOpen).size(px(36.)).text_color(gpui::rgb(0xff6a1a)))
+            .child(
+                h_flex()
+                    .gap_1p5()
+                    .text_2xl()
+                    .font_weight(FontWeight::BOLD)
+                    .child(div().text_color(p.text).child("Rust"))
+                    .child(div().text_color(gpui::rgb(0xff6a1a)).child("Files")),
+            )
+            .into_any_element();
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
     use std::sync::{Arc, Mutex};
     static DRAWN: Mutex<[Option<Arc<gpui_kit::RenderImage>>; 2]> = Mutex::new([None, None]);
     const HEIGHT: f32 = 44.0;
@@ -5916,6 +5946,7 @@ fn about_wordmark(p: &Palette) -> AnyElement {
         .pb_3()
         .child(gpui_kit::img(image).h(px(HEIGHT)).w(px(HEIGHT * crate::brand::wordmark_aspect())))
         .into_any_element()
+    }
 }
 
 fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
@@ -5953,9 +5984,9 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
         card(
             p,
             L::FolderOpen,
-            "rustyfiles",
+            "Rust Files",
             Some(&version),
-            button("copy-ver", p, t!("Kopyala"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(format!("rustyfiles {ver}")))),
+            button("copy-ver", p, t!("Kopyala"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(format!("Rust Files {ver}")))),
         ),
         #[cfg(not(target_os = "linux"))]
         update_card(p, &s),
