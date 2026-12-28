@@ -1,0 +1,72 @@
+# Maintainer: Sahal <https://github.com/sahal9229/Oma_rust_files>
+pkgname=rustyfiles
+pkgver=1.1.6
+pkgrel=1
+pkgdesc="Fast 100% Rust/Wayland file manager and DirectLook previewer for Omarchy (Arch Linux + Hyprland)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/sahal9229/Oma_rust_files"
+license=('MIT')
+depends=(
+  'glibc'
+  'gcc-libs'
+  'wayland'
+  'libxcb'
+  'libxkbcommon'
+  'libxkbcommon-x11'
+  'libxau'
+  'libxdmcp'
+  'vulkan-icd-loader'
+  'xdg-utils'
+  'wl-clipboard'
+)
+makedepends=(
+  'rust'
+  'cargo'
+  'git'
+  'pkgconf'
+  'clang'
+)
+optdepends=(
+  'libnotify: desktop notifications for background transfers'
+  'xdg-desktop-portal: native file picker and OpenURI portal support'
+  'xdg-desktop-portal-hyprland: Hyprland portal backend'
+  'fontconfig: font cache refresh when installing fonts'
+  'hicolor-icon-theme: standard desktop icon theme directory'
+)
+source=("$pkgname::git+https://github.com/sahal9229/Oma_rust_files.git")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "$srcdir/$pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$srcdir/$pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release -p rf-app --bin rustyfiles --bin directlook
+}
+
+check() {
+  cd "$srcdir/$pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo test --frozen -p rf-linux --lib
+}
+
+package() {
+  cd "$srcdir/$pkgname"
+
+  install -Dm755 "target/release/rustyfiles" "$pkgdir/usr/bin/rustyfiles"
+  install -Dm755 "target/release/directlook" "$pkgdir/usr/bin/directlook"
+
+  install -Dm644 "packaging/arch/rustyfiles.desktop" "$pkgdir/usr/share/applications/rustyfiles.desktop"
+  install -Dm644 "crates/rf-app/assets/rustyfiles.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/rustyfiles.svg"
+  install -Dm644 "crates/rf-app/assets/rustyfiles.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/rustyfiles.png"
+  install -Dm644 "crates/rf-app/assets/directlook.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/directlook.svg"
+
+  install -Dm644 "LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
+options+=(!lto)

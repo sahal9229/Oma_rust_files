@@ -1,0 +1,12 @@
+[package]
+name = "rf-platform"
+description = "Platform-agnostic traits and data types decoupling rustyfiles from OS-specific backends (Windows, Linux/Omarchy, macOS)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+rf-core.workspace = true
+thiserror.workspace = true
