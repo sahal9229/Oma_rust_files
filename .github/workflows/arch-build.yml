@@ -25,7 +25,8 @@ jobs:
             archlinux:base-devel bash -euo pipefail <<'EOF'
           pacman -Syu --noconfirm --needed \
             rust git pkgconf clang wayland libxkbcommon libxkbcommon-x11 \
-            libxau libxdmcp vulkan-icd-loader xdg-utils wl-clipboard libxcb
+            libxau libxdmcp vulkan-icd-loader xdg-utils wl-clipboard libxcb \
+            fontconfig freetype2
           useradd -m builder
           mkdir -p /home/builder/build/src
           cp -a /repo/packaging/arch/PKGBUILD /home/builder/build/PKGBUILD

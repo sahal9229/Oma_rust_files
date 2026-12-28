@@ -19,6 +19,8 @@ depends=(
   'libxau'
   'libxdmcp'
   'vulkan-icd-loader'
+  'fontconfig'
+  'freetype2'
   'xdg-utils'
   'wl-clipboard'
 )
