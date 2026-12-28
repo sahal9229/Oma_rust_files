@@ -1,0 +1,59 @@
+name: Arch Package Build
+
+# Runs only on manual trigger (workflow_dispatch) or release tags (v*).
+# No cron schedules and no Windows runners.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build-arch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Arch package in archlinux container
+        run: |
+          mkdir -p dist
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/repo" \
+            -v "${GITHUB_WORKSPACE}/dist:/dist" \
+            archlinux:base-devel bash -euo pipefail -c '
+              pacman -Syu --noconfirm --needed \
+                rust git pkgconf clang wayland libxkbcommon libxkbcommon-x11 \
+                libxau libxdmcp vulkan-icd-loader xdg-utils wl-clipboard libxcb
+              useradd -m builder
+              su - builder -c "mkdir -p /home/builder/build/src"
+              cp -a /repo/packaging/arch/PKGBUILD /home/builder/build/PKGBUILD
+              cp -a /repo/packaging/arch/rust-files.desktop /home/builder/build/rust-files.desktop
+              cp -a /repo /home/builder/build/src/rust-files
+              chown -R builder:builder /home/builder/build
+              su - builder -c "cd /home/builder/build && makepkg -e -f --noconfirm --nocheck"
+              cp -v /home/builder/build/rust-files-[0-9]*.pkg.tar.zst /dist/
+            '
+          ls -lh dist/
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-files-arch-x86_64
+          path: dist/rust-files-[0-9]*.pkg.tar.zst
+          if-no-files-found: error
+
+      - name: Publish GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/rust-files-[0-9]*.pkg.tar.zst --clobber
+          else
+            gh release create "$TAG" dist/rust-files-[0-9]*.pkg.tar.zst \
+              --title "Rust Files $TAG" \
+              --generate-notes
+          fi
