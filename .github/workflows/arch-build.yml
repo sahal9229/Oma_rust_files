@@ -19,23 +19,29 @@ jobs:
       - name: Build Arch package in archlinux container
         run: |
           mkdir -p dist
-          docker run --rm \
+          docker run --rm -i \
             -v "${GITHUB_WORKSPACE}:/repo" \
             -v "${GITHUB_WORKSPACE}/dist:/dist" \
-            archlinux:base-devel bash -euo pipefail -c '
-              pacman -Syu --noconfirm --needed \
-                rust git pkgconf clang wayland libxkbcommon libxkbcommon-x11 \
-                libxau libxdmcp vulkan-icd-loader xdg-utils wl-clipboard libxcb
-              useradd -m builder
-              su - builder -c "mkdir -p /home/builder/build/src"
-              cp -a /repo/packaging/arch/PKGBUILD /home/builder/build/PKGBUILD
-              cp -a /repo/packaging/arch/rust-files.desktop /home/builder/build/rust-files.desktop
-              cp -a /repo /home/builder/build/src/rust-files
-              chown -R builder:builder /home/builder/build
-              su - builder -c "cd /home/builder/build/src/rust-files && cargo fetch --locked --target \"\$(rustc -vV | sed -n 's/host: //p')\""
-              su - builder -c "cd /home/builder/build && makepkg -e -f --noconfirm --nocheck"
-              cp -v /home/builder/build/rust-files-[0-9]*.pkg.tar.zst /dist/
-            '
+            archlinux:base-devel bash -euo pipefail <<'EOF'
+          pacman -Syu --noconfirm --needed \
+            rust git pkgconf clang wayland libxkbcommon libxkbcommon-x11 \
+            libxau libxdmcp vulkan-icd-loader xdg-utils wl-clipboard libxcb
+          useradd -m builder
+          mkdir -p /home/builder/build/src
+          cp -a /repo/packaging/arch/PKGBUILD /home/builder/build/PKGBUILD
+          cp -a /repo/packaging/arch/rust-files.desktop /home/builder/build/rust-files.desktop
+          cp -a /repo /home/builder/build/src/rust-files
+          chown -R builder:builder /home/builder/build
+          su - builder -c '
+            set -euo pipefail
+            cd /home/builder/build/src/rust-files
+            target=$(rustc -vV | sed -n "s/host: //p")
+            cargo fetch --locked --target "$target"
+            cd /home/builder/build
+            makepkg -e -f --noconfirm --nocheck
+          '
+          cp -v /home/builder/build/rust-files-[0-9]*.pkg.tar.zst /dist/
+          EOF
           ls -lh dist/
 
       - name: Upload package artifact
